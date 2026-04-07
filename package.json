@@ -1,0 +1,22 @@
+{
+  "name": "obsidian-task-bridge",
+  "version": "0.1.0",
+  "description": "Exposes the Obsidian Tasks plugin as a local HTTP REST API",
+  "main": "main.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "version": "node version-bump.mjs && git add manifest.json versions.json"
+  },
+  "keywords": ["obsidian", "obsidian-plugin", "tasks", "api", "rest"],
+  "author": "Charl Botha",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.21.0",
+    "obsidian": "latest",
+    "tslib": "^2.6.0",
+    "typescript": "^5.0.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-task-bridge",
+  "name": "Task Bridge",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Exposes the Obsidian Tasks plugin as a local HTTP REST API, allowing external tools and AI agents to query and manage tasks.",
+  "author": "Charl Botha",
+  "authorUrl": "https://synergyofcuriosities.com",
+  "isDesktopOnly": true
+}

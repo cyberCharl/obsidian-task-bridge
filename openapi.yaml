@@ -1,0 +1,407 @@
+openapi: 3.1.0
+info:
+  title: Task Bridge API
+  description: |
+    HTTP REST API for querying and managing Obsidian tasks via the Obsidian Tasks plugin.
+    Runs locally inside Obsidian on a configurable port (default: 27124).
+  version: 0.1.0
+  contact:
+    name: Charl Botha
+    url: https://synergyofcuriosities.com
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:27124/api/v1
+    description: Local Obsidian instance
+
+security:
+  - BearerAuth: []
+  - {}
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Optional API key configured in plugin settings
+
+  schemas:
+    TaskItem:
+      type: object
+      required: [id, description, status, filePath, lineNumber, rawLine, tags]
+      properties:
+        id:
+          type: string
+          description: Unique task identifier in format "filepath:lineNumber"
+          example: "5 - Periodic/Daily/2026-04-07.md:42"
+        description:
+          type: string
+          description: Clean task description (emoji and tags stripped)
+          example: "Fix admin date selector on events"
+        status:
+          type: string
+          enum: [open, done, cancelled, in_progress]
+          example: open
+        priority:
+          type: string
+          nullable: true
+          enum: [highest, high, medium, low, lowest, null]
+          example: high
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["#aissa", "#commitment"]
+        dueDate:
+          type: string
+          nullable: true
+          format: date
+          example: "2026-04-10"
+        scheduledDate:
+          type: string
+          nullable: true
+          format: date
+          example: null
+        startDate:
+          type: string
+          nullable: true
+          format: date
+          example: null
+        createdDate:
+          type: string
+          nullable: true
+          format: date
+          example: "2026-04-07"
+        doneDate:
+          type: string
+          nullable: true
+          format: date
+          example: null
+        recurrence:
+          type: string
+          nullable: true
+          example: null
+        filePath:
+          type: string
+          description: Vault-relative file path
+          example: "5 - Periodic/Daily/2026-04-07.md"
+        lineNumber:
+          type: integer
+          description: 1-based line number in the file
+          example: 42
+        rawLine:
+          type: string
+          description: Original raw markdown line
+          example: "- [ ] Fix admin date selector on events {task} ⏫ #aissa 📅 2026-04-10 ➕ 2026-04-07"
+
+    TaskListResponse:
+      type: object
+      required: [tasks, total]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskItem"
+        total:
+          type: integer
+          description: Total matching tasks before pagination
+          example: 47
+
+    CreateTaskBody:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          example: "Review AISSA grant proposal"
+        filePath:
+          type: string
+          description: Vault-relative path. Defaults to today's daily note.
+          example: "5 - Periodic/Daily/2026-04-07.md"
+        dueDate:
+          type: string
+          format: date
+          example: "2026-04-15"
+        scheduledDate:
+          type: string
+          format: date
+          example: null
+        startDate:
+          type: string
+          format: date
+          example: null
+        priority:
+          type: string
+          enum: [highest, high, medium, low, lowest]
+          example: medium
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["#aissa"]
+        recurrence:
+          type: string
+          example: "every week"
+
+    UpdateTaskBody:
+      type: object
+      properties:
+        description:
+          type: string
+        status:
+          type: string
+          enum: [open, done, cancelled, in_progress]
+        dueDate:
+          type: string
+          nullable: true
+          format: date
+        scheduledDate:
+          type: string
+          nullable: true
+          format: date
+        startDate:
+          type: string
+          nullable: true
+          format: date
+        priority:
+          type: string
+          nullable: true
+          enum: [highest, high, medium, low, lowest]
+        tags:
+          type: array
+          items:
+            type: string
+        recurrence:
+          type: string
+          nullable: true
+
+    HealthResponse:
+      type: object
+      required: [status, port, version, tasksPluginAvailable]
+      properties:
+        status:
+          type: string
+          example: ok
+        port:
+          type: integer
+          example: 27124
+        version:
+          type: string
+          example: "0.1.0"
+        tasksPluginAvailable:
+          type: boolean
+          example: true
+
+    ApiError:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+          example: "Task not found"
+        code:
+          type: string
+          example: "NOT_FOUND"
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      description: Returns server status and Tasks plugin availability
+      operationId: getHealth
+      tags: [health]
+      responses:
+        "200":
+          description: Server is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /tasks:
+    get:
+      summary: List tasks
+      description: Returns all tasks matching the given filters. Supports pagination.
+      operationId: listTasks
+      tags: [tasks]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, done, cancelled, in_progress]
+          description: Filter by task status
+        - name: tag
+          in: query
+          schema:
+            type: string
+          description: Filter by tag (with or without # prefix)
+          example: "#aissa"
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [highest, high, medium, low, lowest]
+          description: Filter by priority
+        - name: due_before
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Only tasks due on or before this date
+          example: "2026-04-30"
+        - name: due_after
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Only tasks due on or after this date
+          example: "2026-04-01"
+        - name: file
+          in: query
+          schema:
+            type: string
+          description: Filter by file path substring
+          example: "Daily"
+        - name: text
+          in: query
+          schema:
+            type: string
+          description: Search task description (case-insensitive)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 200
+          description: Maximum tasks to return
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: Pagination offset
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+    post:
+      summary: Create a task
+      description: Creates a new task. Appends to the specified file or today's daily note.
+      operationId: createTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskBody"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskItem"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Task ID in format "filepath:lineNumber" (URL-encoded)
+        example: "5%20-%20Periodic%2FDaily%2F2026-04-07.md%3A42"
+
+    get:
+      summary: Get task by ID
+      operationId: getTask
+      tags: [tasks]
+      responses:
+        "200":
+          description: Task found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskItem"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+    patch:
+      summary: Update a task
+      description: Partially update a task. Only provided fields are changed.
+      operationId: updateTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskBody"
+      responses:
+        "200":
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskItem"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+    delete:
+      summary: Delete a task
+      description: Removes the task line from the file entirely.
+      operationId: deleteTask
+      tags: [tasks]
+      responses:
+        "204":
+          description: Task deleted
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+tags:
+  - name: tasks
+    description: Task CRUD operations
+  - name: health
+    description: Server health and status
